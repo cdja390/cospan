@@ -38,7 +38,7 @@ function renderAgyDispatchBlock(cospanBin, platform = process.platform) {
 function renderMcpDispatchBlock(cospanBin) {
   const cmd = cliCommandPrefix(cospanBin);
   return (
-    `## 1. Dispatch & Collection (MCP Hosts: Claude Code / DeepSeek Harness)\n\n` +
+    `## 1. Dispatch & Collection (MCP Hosts: Codex / Claude Code / DeepSeek Harness)\n\n` +
     `- **Read-only by default for research**: Set \`readonly: true\` whenever verifying docs, ` +
     `issues, releases, or live web/X state without modifying workspace files.\n` +
     `- **Model & effort**: Omit \`model\` (\`inherit\`) or pass \`model: "fast"\` verbatim ` +

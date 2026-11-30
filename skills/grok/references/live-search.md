@@ -9,7 +9,7 @@ Delegate live web verification and real-time X research to xAI Grok Build CLI's 
 - **Prefer `--readonly` / `readonly: true`**: Keep workspace writes disabled whenever gathering external facts, release notes, issues, or documentation checks.
 - **Prerequisites & auth boundary**: Requires a signed-in `grok` CLI (`grok login`) and network access. Never run interactive `grok login` from an agent turn.
 
-## 1. Dispatch & Collection (MCP Hosts: Claude Code / DeepSeek Harness)
+## 1. Dispatch & Collection (MCP Hosts: Codex / Claude Code / DeepSeek Harness)
 
 - **Read-only by default for research**: Set `readonly: true` whenever verifying docs, issues, releases, or live web/X state without modifying workspace files.
 - **Model & effort**: Omit `model` (`inherit`) or pass `model: "fast"` verbatim (never hardcode versioned model IDs); pass `effort: "low"` for quick lookups or `"high"` for deeper synthesis (`"medium"`, `"xhigh"`, and `"max"` are also valid).

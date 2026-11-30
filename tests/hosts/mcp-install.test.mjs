@@ -81,7 +81,13 @@ function assertRenderedCodexSkills(codexPkgRoot) {
     /cospan_continue/,
     /Explicit opt-in only/,
   ]);
-  const liveSearchRe = [/web_search/, /x_keyword_search/, /cospan_send/, /cospan_continue/];
+  const liveSearchRe = [
+    /MCP Hosts: Codex \/ Claude Code \/ DeepSeek Harness/,
+    /web_search/,
+    /x_keyword_search/,
+    /cospan_send/,
+    /cospan_continue/,
+  ];
   assertReferenceExclusive(
     skillsRoot,
     '',

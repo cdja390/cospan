@@ -85,7 +85,7 @@ const VERIFICATION_CMD_RE =
 function inferPhaseFromTool(toolName, inputPreview) {
   const t = String(toolName || '').toLowerCase();
   if (
-    /file_change|write_file|edit_file|patch|multiedit|notebookedit/.test(t) ||
+    /file_change|write_file|edit_file|patch|multiedit|notebookedit|editnotebook/.test(t) ||
     /search_replace|hashline_edit|strreplace|^(write|edit|delete)$/.test(t)
   ) {
     return 'editing';

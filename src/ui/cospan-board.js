@@ -229,21 +229,48 @@ const CospanBoard = (function () {
       '<rect x="3" y="12" width="7" height="1"/><rect x="3" y="13" width="8" height="1"/>' +
       '<rect x="4" y="14" width="3" height="1"/><rect x="9" y="14" width="3" height="1"/></g></svg>',
     grok:
-      '<svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' +
-      '<g fill="#94A3B8"><rect x="5" y="2" width="6" height="1"/><rect x="3" y="3" width="2" height="1"/>' +
-      '<rect x="11" y="3" width="2" height="1"/><rect x="2" y="4" width="1" height="8"/>' +
-      '<rect x="13" y="4" width="1" height="8"/><rect x="3" y="12" width="2" height="1"/>' +
-      '<rect x="11" y="12" width="2" height="1"/><rect x="5" y="13" width="6" height="1"/></g>' +
-      '<g fill="#CBD5E1"><rect x="5" y="3" width="6" height="1"/><rect x="4" y="4" width="2" height="1"/>' +
-      '<rect x="10" y="4" width="2" height="1"/><rect x="3" y="5" width="1" height="6"/>' +
-      '<rect x="12" y="5" width="1" height="6"/><rect x="4" y="11" width="2" height="1"/>' +
-      '<rect x="10" y="11" width="2" height="1"/><rect x="5" y="12" width="6" height="1"/></g>' +
-      '<g fill="#F8FAFC"><rect x="12" y="2" width="2" height="1"/><rect x="11" y="3" width="2" height="1"/>' +
-      '<rect x="10" y="4" width="2" height="1"/><rect x="9" y="5" width="2" height="1"/>' +
-      '<rect x="8" y="6" width="2" height="1"/><rect x="7" y="7" width="2" height="1"/>' +
-      '<rect x="6" y="8" width="2" height="1"/><rect x="5" y="9" width="2" height="1"/>' +
-      '<rect x="4" y="10" width="2" height="1"/><rect x="3" y="11" width="2" height="1"/>' +
-      '<rect x="2" y="12" width="2" height="1"/></g></svg>',
+      '<svg width="16" height="16" viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<g fill="#475569"><rect x="4" y="0" width="12" height="1"/><rect x="2" y="1" width="2" height="1"/>' +
+      '<rect x="16" y="1" width="2" height="1"/><rect x="1" y="2" width="1" height="2"/>' +
+      '<rect x="18" y="2" width="1" height="2"/><rect x="0" y="4" width="1" height="6"/>' +
+      '<rect x="19" y="4" width="1" height="6"/></g>' +
+      '<g fill="#334155"><rect x="4" y="1" width="12" height="1"/><rect x="0" y="10" width="1" height="6"/>' +
+      '<rect x="19" y="10" width="1" height="6"/><rect x="1" y="16" width="1" height="2"/>' +
+      '<rect x="18" y="16" width="1" height="2"/><rect x="2" y="18" width="2" height="1"/>' +
+      '<rect x="16" y="18" width="2" height="1"/><rect x="4" y="19" width="12" height="1"/></g>' +
+      '<g fill="#1E293B"><rect x="2" y="2" width="16" height="1"/><rect x="2" y="3" width="14" height="1"/>' +
+      '<rect x="17" y="3" width="1" height="1"/><rect x="1" y="4" width="7" height="1"/>' +
+      '<rect x="13" y="4" width="2" height="1"/><rect x="17" y="4" width="2" height="1"/>' +
+      '<rect x="1" y="5" width="5" height="1"/><rect x="12" y="5" width="2" height="1"/>' +
+      '<rect x="16" y="5" width="3" height="1"/><rect x="1" y="6" width="4" height="2"/>' +
+      '<rect x="8" y="6" width="5" height="1"/><rect x="7" y="7" width="5" height="1"/>' +
+      '<rect x="15" y="6" width="4" height="2"/><rect x="1" y="8" width="3" height="2"/>' +
+      '<rect x="6" y="8" width="5" height="1"/><rect x="13" y="8" width="1" height="1"/>' +
+      '<rect x="6" y="9" width="4" height="1"/><rect x="12" y="9" width="2" height="1"/>' +
+      '<rect x="16" y="8" width="3" height="2"/></g>' +
+      '<g fill="#0F172A"><rect x="1" y="10" width="3" height="2"/><rect x="6" y="10" width="3" height="1"/>' +
+      '<rect x="11" y="10" width="3" height="1"/><rect x="6" y="11" width="8" height="1"/>' +
+      '<rect x="16" y="10" width="3" height="2"/><rect x="1" y="12" width="4" height="2"/>' +
+      '<rect x="7" y="12" width="6" height="1"/><rect x="7" y="13" width="5" height="1"/>' +
+      '<rect x="15" y="12" width="4" height="2"/><rect x="1" y="14" width="3" height="1"/>' +
+      '<rect x="6" y="14" width="2" height="1"/><rect x="14" y="14" width="5" height="1"/>' +
+      '<rect x="1" y="15" width="2" height="1"/><rect x="5" y="15" width="2" height="1"/>' +
+      '<rect x="12" y="15" width="7" height="1"/><rect x="2" y="16" width="1" height="1"/>' +
+      '<rect x="4" y="16" width="14" height="1"/><rect x="2" y="17" width="16" height="1"/>' +
+      '<rect x="4" y="18" width="12" height="1"/></g>' +
+      '<g fill="#CBD5E1"><rect x="12" y="4" width="1" height="1"/><rect x="9" y="10" width="1" height="1"/>' +
+      '<rect x="7" y="15" width="1" height="1"/></g>' +
+      '<g fill="#FFFFFF"><rect x="16" y="3" width="1" height="1"/><rect x="8" y="4" width="4" height="1"/>' +
+      '<rect x="15" y="4" width="2" height="1"/><rect x="6" y="5" width="6" height="1"/>' +
+      '<rect x="14" y="5" width="2" height="1"/><rect x="5" y="6" width="3" height="1"/>' +
+      '<rect x="13" y="6" width="2" height="1"/><rect x="5" y="7" width="2" height="1"/>' +
+      '<rect x="12" y="7" width="3" height="1"/><rect x="4" y="8" width="2" height="4"/>' +
+      '<rect x="11" y="8" width="2" height="1"/><rect x="10" y="9" width="2" height="1"/>' +
+      '<rect x="10" y="10" width="1" height="1"/><rect x="14" y="8" width="2" height="4"/>' +
+      '<rect x="5" y="12" width="2" height="2"/><rect x="13" y="12" width="2" height="1"/>' +
+      '<rect x="12" y="13" width="3" height="1"/><rect x="4" y="14" width="2" height="1"/>' +
+      '<rect x="8" y="14" width="6" height="1"/><rect x="3" y="15" width="2" height="1"/>' +
+      '<rect x="8" y="15" width="4" height="1"/><rect x="3" y="16" width="1" height="1"/></g></svg>',
   };
 
   const QUERY_GLYPH_SVG = pixelRowsSvg(
@@ -484,7 +511,9 @@ const CospanBoard = (function () {
           const candidate =
             parsed.Path ||
             parsed.path ||
+            parsed.file_path ||
             parsed.filePath ||
+            parsed.target_file ||
             parsed.CommandLine ||
             parsed.command ||
             parsed.query ||
@@ -1190,7 +1219,6 @@ const CospanBoard = (function () {
           { id: 'codex', cmd: '/cospan-codex' },
           { id: 'claude', cmd: '/cospan-claude' },
           { id: 'dsh', cmd: '/cospan-dsh' },
-          { id: 'grok', cmd: '/cospan-grok' },
         ];
         for (const cap of caps) {
           const copyKey = `cap:${cap.id}`;

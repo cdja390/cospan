@@ -4,22 +4,24 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { checkTargetCliContract } from '../../src/contract-check.mjs';
 import { grokDriver, resolveGrokModelAndEffort } from '../../src/drivers/grok.mjs';
-import { BUILTIN_CONFIG, resolveTargetBinary } from '../../src/targets.mjs';
-import { COSPAN_BIN as BIN, FAKE_FILES } from '../helpers/paths.mjs';
+import { BUILTIN_CONFIG } from '../../src/targets.mjs';
+import { COSPAN_BIN as BIN, FAKE_FILES, SRC_DIR } from '../helpers/paths.mjs';
 
 const { grok: FAKE_GROK } = FAKE_FILES;
 const RM_OPTS = { recursive: true, force: true, maxRetries: 5, retryDelay: 50 };
 
 function makeTempGitRepo() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cospan-grok-'));
-  spawnSync('git', ['init', '-q'], { cwd: dir });
-  spawnSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir });
-  spawnSync('git', ['config', 'user.name', 'Test'], { cwd: dir });
+  const gitOpts = { cwd: dir, windowsHide: true };
+  spawnSync('git', ['init', '-q'], gitOpts);
+  spawnSync('git', ['config', 'user.email', 'test@example.com'], gitOpts);
+  spawnSync('git', ['config', 'user.name', 'Test'], gitOpts);
   fs.writeFileSync(path.join(dir, 'README.md'), '# temp repo\n');
-  spawnSync('git', ['add', 'README.md'], { cwd: dir });
-  spawnSync('git', ['commit', '-q', '-m', 'init'], { cwd: dir });
+  spawnSync('git', ['add', 'README.md'], gitOpts);
+  spawnSync('git', ['commit', '-q', '-m', 'init'], gitOpts);
   return dir;
 }
 
@@ -29,11 +31,13 @@ function runCospan(args, { cwd, env = {}, input } = {}) {
     cwd,
     input,
     encoding: 'utf8',
+    windowsHide: true,
     env: {
       ...process.env,
       GROK_BIN: FAKE_GROK,
       COSPAN_HOME: cfgDir,
       COSPAN_CONFIG_DIR: cfgDir,
+      COSPAN_NO_UPDATE_CHECK: '1',
       ...env,
     },
   });
@@ -47,6 +51,14 @@ test('grok model/effort resolution handles inherit, shortcuts, max, and config v
     model: null,
     effort: 'high',
   });
+  assert.deepEqual(
+    resolveGrokModelAndEffort({ kind: 'send', effort: '', config: BUILTIN_CONFIG }),
+    { model: null, effort: 'high' }
+  );
+  assert.deepEqual(
+    resolveGrokModelAndEffort({ kind: 'send', effort: 'inherit', config: BUILTIN_CONFIG }),
+    { model: null, effort: null }
+  );
   assert.deepEqual(resolveGrokModelAndEffort({ kind: 'ask', config: BUILTIN_CONFIG }), {
     model: null,
     effort: 'low',
@@ -145,6 +157,19 @@ test('grok foreground and stream protocol enforce end_turn and correlate tool ca
     [{ type: 'error', message: 'auth failed' }, '', 0, /auth failed/],
     [{ text: 'cut short', stopReason: 'max_tokens' }, '', 0, /stopReason=max_tokens/],
     [{ text: '', stopReason: 'hook_blocked', error: 'blocked by hook' }, '', 1, /blocked by hook/],
+    [
+      { text: '', stopReason: 'end_turn', error: { code: 'HOOK', detail: 'post hook' } },
+      '',
+      0,
+      /post hook/,
+    ],
+    [
+      { text: '', stopReason: 'end_turn', error: true, message: 'failed flag' },
+      '',
+      0,
+      /failed flag/,
+    ],
+    [{ type: 'thought', data: 'Checking workspace...' }, '401 Unauthorized', 1, /401 Unauthorized/],
     [{ text: 'partial' }, 'boom', 1, /boom/],
     [{}, '', 0, /unexpected JSON payload/],
   ];
@@ -169,18 +194,41 @@ test('grok foreground and stream protocol enforce end_turn and correlate tool ca
   session.acceptEvent({
     type: 'tool_call_update',
     toolCallId: 'call-1',
+    title: 'Edited src/a.mjs',
+    status: 'in_progress',
+    content: [],
+  });
+  assert.equal(session.snapshot().recent_activities[0].output_preview, undefined);
+  session.acceptEvent({
+    type: 'tool_call_update',
+    toolCallId: 'call-1',
+    title: 'Edited src/a.mjs',
     status: 'completed',
     rawOutput: 'ok',
+    locations: [{ path: 'src/a2.mjs' }],
   });
   assert.equal(session.snapshot().phase, 'editing');
+  assert.equal(session.snapshot().recent_activities[0].tool, 'search_replace');
   session.acceptEvent({
     type: 'tool_call',
     toolCallId: 'call-verify',
     toolName: 'run_terminal_cmd',
     rawInput: { command: 'npm test' },
   });
+  session.acceptEvent({
+    type: 'tool_call_update',
+    toolCallId: 'call-verify',
+    title: 'Ran npm test',
+    status: 'completed',
+    rawOutput: 'ok',
+  });
   assert.equal(session.snapshot().phase, 'verifying');
-  session.acceptEvent({ type: 'tool_call', toolName: 'Delete', rawInput: { path: 'src/old.mjs' } });
+  session.acceptEvent({
+    type: 'tool_call',
+    kind: 'delete',
+    toolName: 'custom_rm',
+    rawInput: { path: 'src/old.mjs' },
+  });
   session.acceptEvent({
     type: 'tool_call',
     toolCallId: 'call-3',
@@ -188,18 +236,23 @@ test('grok foreground and stream protocol enforce end_turn and correlate tool ca
     toolName: 'custom_writer',
     rawInput: { filePath: 'src/b.mjs' },
   });
-  session.acceptEvent({ type: 'tool_call_update', toolCallId: 'call-3', status: 'cancelled' });
+  session.acceptEvent({
+    type: 'tool_call_update',
+    toolCallId: 'call-3',
+    status: 'completed',
+    error: 'Permission denied',
+  });
   const snap = session.snapshot();
   assert.equal(snap.recent_activities.length, 4);
   assert.equal(snap.recent_activities[0].status, 'done');
   assert.equal(snap.recent_activities[1].tool, 'run_terminal_cmd');
   assert.equal(snap.recent_activities[3].status, 'error');
-  assert.deepEqual(snap.touched_files, ['src/a.mjs', 'src/old.mjs', 'src/b.mjs']);
+  assert.deepEqual(snap.touched_files, ['src/a.mjs', 'src/a2.mjs', 'src/old.mjs', 'src/b.mjs']);
 
   session.acceptEvent({ type: 'usage', usage: { input_tokens: 10, output_tokens: 4 } });
   session.acceptEvent({ type: 'text', data: 'Hello ' });
   session.acceptEvent({ type: 'text', data: 'Grok' });
-  session.acceptEvent({ type: 'end', stopReason: 'end_turn', sessionId: 'grok-s42' });
+  session.acceptEvent({ type: 'end', stopReason: 'end_turn', text: '', sessionId: 'grok-s42' });
   const fin = session.finalize(0);
   assert.equal(seenId, 'grok-s42');
   assert.equal(fin.streamFailure, null);
@@ -209,7 +262,7 @@ test('grok foreground and stream protocol enforce end_turn and correlate tool ca
   assert.equal(fin.native.stop_reason, 'end_turn');
 });
 
-test('grok stream failures reject hook_stopped, max_tokens, crash, and truncated EOF', () => {
+test('grok stream failures reject hook_stopped, structured error, max_tokens, and crash', () => {
   const hookSess = grokDriver.createStreamSession();
   hookSess.acceptEvent({
     type: 'end',
@@ -221,6 +274,17 @@ test('grok stream failures reject hook_stopped, max_tokens, crash, and truncated
     { p: hookSess.finalize(1).payload, f: hookSess.finalize(1).streamFailure },
     { p: null, f: 'Stopped by guard' }
   );
+
+  const objErrSess = grokDriver.createStreamSession();
+  objErrSess.acceptEvent({
+    type: 'end',
+    stopReason: 'end_turn',
+    error: { code: 'POST_HOOK', detail: 'post-hook failed' },
+    sessionId: 'g-obj',
+  });
+  const objErrFin = objErrSess.finalize(0);
+  assert.equal(objErrFin.payload, null);
+  assert.equal(objErrFin.streamFailure, 'post-hook failed');
 
   const maxSess = grokDriver.createStreamSession();
   maxSess.acceptEvent({ type: 'text', data: 'partial output' });
@@ -245,6 +309,7 @@ test('grok stream failures reject hook_stopped, max_tokens, crash, and truncated
 
   const errSess = grokDriver.createStreamSession();
   errSess.acceptEvent({ type: 'error', message: 'backend boom' });
+  errSess.acceptEvent({ type: 'error' });
   errSess.acceptEvent({ type: 'end', stopReason: 'cancelled', sessionId: 'g-e' });
   const errFin = errSess.finalize(1);
   assert.equal(errFin.payload, null);
@@ -257,12 +322,6 @@ test('grok CLI contract check validates 11 flags and ~/.grok/bin fallback resolv
   assert.ok(okRes.verified_flags >= 11);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cospan-grok-disc-'));
-  const prevEnv = Object.fromEntries(
-    ['COSPAN_HOME', 'COSPAN_CONFIG_DIR', 'GROK_BIN', 'PATH', 'HOME', 'USERPROFILE'].map((k) => [
-      k,
-      process.env[k],
-    ])
-  );
   try {
     const drifted = path.join(tmpDir, 'drifted-grok.mjs');
     fs.writeFileSync(drifted, `#!/usr/bin/env node\nprocess.stdout.write('--single --cwd\\n');\n`);
@@ -276,23 +335,34 @@ test('grok CLI contract check validates 11 flags and ~/.grok/bin fallback resolv
     fs.mkdirSync(path.dirname(grokBinPath), { recursive: true });
     fs.writeFileSync(grokBinPath, '#!/bin/sh\necho fake\n', { mode: 0o755 });
 
-    process.env.COSPAN_HOME = path.join(tmpDir, 'cospan-home');
-    delete process.env.COSPAN_CONFIG_DIR;
-    delete process.env.GROK_BIN;
-    process.env.PATH = '';
-    process.env.HOME = tmpDir;
-    process.env.USERPROFILE = tmpDir;
-    assert.equal(resolveTargetBinary('grok'), grokBinPath);
+    const targetsUrl = pathToFileURL(path.join(SRC_DIR, 'targets.mjs')).href;
+    const probe = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { resolveTargetBinary } from ${JSON.stringify(targetsUrl)};` +
+          `process.stdout.write(resolveTargetBinary('grok') || '');`,
+      ],
+      {
+        encoding: 'utf8',
+        windowsHide: true,
+        env: {
+          COSPAN_HOME: path.join(tmpDir, 'cospan-home'),
+          PATH: '',
+          HOME: tmpDir,
+          USERPROFILE: tmpDir,
+        },
+      }
+    );
+    assert.equal(probe.status, 0, probe.stderr);
+    assert.equal(probe.stdout, grokBinPath);
   } finally {
-    for (const [k, v] of Object.entries(prevEnv)) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    }
     fs.rmSync(tmpDir, RM_OPTS);
   }
 });
 
-test('grok offline runtime handles ask, send->wait->continue, and error modes', () => {
+test('grok offline runtime handles ask, send->wait->continue, unauth, and error modes', () => {
   const repo = makeTempGitRepo();
   try {
     const askRes = runCospan(['ask', '--to', 'grok', '--model', 'fast', '--prompt', 'hello'], {
@@ -308,6 +378,13 @@ test('grok offline runtime handles ask, send->wait->continue, and error modes', 
     assert.equal(askFail.code, 1);
     assert.match(askFail.stderr, /Simulated grok ask failure/);
 
+    const askUnauth = runCospan(['ask', '--to', 'grok', '--prompt', 'unauth'], {
+      cwd: repo,
+      env: { FAKE_GROK_UNAUTH: '1' },
+    });
+    assert.equal(askUnauth.code, 1);
+    assert.match(askUnauth.stderr, /Not logged in/);
+
     const sendRes = runCospan(
       ['send', '--to', 'grok', '--readonly', '--json', '--prompt', 'Inspect src'],
       { cwd: repo, env: { FAKE_GROK_TOUCH_FILE: 'note.txt' } }
@@ -318,28 +395,36 @@ test('grok offline runtime handles ask, send->wait->continue, and error modes', 
     assert.equal(wait1.code, 0, wait1.stderr);
     assert.match(wait1.stdout, /status=done/);
     assert.match(wait1.stdout, /note\.txt/);
+    assert.match(wait1.stdout, /\[cospan warning\] Job ran with --readonly/);
     const obs1 = JSON.parse(runCospan(['observe', job1], { cwd: repo }).stdout);
     assert.equal(obs1.status, 'done');
     assert.equal(obs1.native.stop_reason, 'end_turn');
+    const prog1 = JSON.parse(
+      fs.readFileSync(obs1.result_file.replace(/\.result\.md$/, '.progress.json'), 'utf8')
+    );
+    assert.deepEqual(prog1.touched_files, ['note.txt']);
 
     const contRes = runCospan(
-      ['continue', '--last', '--to', 'grok', '--json', '--prompt', 'Follow-up'],
-      {
-        cwd: repo,
-      }
+      ['continue', '--last', '--to', 'grok', '--effort', 'low', '--json', '--prompt', 'Follow-up'],
+      { cwd: repo }
     );
     assert.equal(contRes.code, 0, contRes.stderr);
-    const { job_id: job2, conversation_id: convId } = JSON.parse(contRes.stdout);
-    assert.equal(convId, 'grok-sess-999');
-    const wait2 = runCospan(['wait', job2, '--timeout', '10s'], { cwd: repo });
+    const contInfo = JSON.parse(contRes.stdout);
+    assert.equal(contInfo.conversation_id, 'grok-sess-999');
+    assert.equal(contInfo.model, null);
+    assert.equal(contInfo.effort, 'low');
+    const wait2 = runCospan(['wait', contInfo.job_id, '--timeout', '10s'], { cwd: repo });
     assert.equal(wait2.code, 0, wait2.stderr);
+    assert.match(wait2.stdout, /grok_model=inherit effort=low/);
     assert.match(wait2.stdout, /resumed=true session=grok-sess-999/);
     assert.match(wait2.stdout, /interactive_resume: grok --resume grok-sess-999/);
 
-    for (const errEnv of [
-      { FAKE_GROK_HOOK_STOP: '1' },
-      { FAKE_GROK_MAX_TOKENS: '1' },
-      { FAKE_GROK_PARTIAL_CRASH: '1' },
+    for (const [errEnv, matchRe] of [
+      [{ FAKE_GROK_UNAUTH: '1' }, /Not logged in/],
+      [{ FAKE_GROK_FAIL: '1' }, /Simulated grok error/],
+      [{ FAKE_GROK_HOOK_STOP: '1' }, /Agent stopped by guard hook/],
+      [{ FAKE_GROK_MAX_TOKENS: '1' }, /max_tokens/],
+      [{ FAKE_GROK_PARTIAL_CRASH: '1' }, /exited with code 1/],
     ]) {
       const s = runCospan(['send', '--to', 'grok', '--json', '--prompt', 'Fail'], {
         cwd: repo,
@@ -349,6 +434,7 @@ test('grok offline runtime handles ask, send->wait->continue, and error modes', 
       const w = runCospan(['wait', JSON.parse(s.stdout).job_id, '--timeout', '10s'], { cwd: repo });
       assert.equal(w.code, 3, w.stdout);
       assert.doesNotMatch(w.stdout, /status=done/);
+      assert.match(w.stdout, matchRe);
     }
   } finally {
     fs.rmSync(repo, RM_OPTS);

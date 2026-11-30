@@ -1,23 +1,202 @@
 import { createActivityTracker, excerpt } from '../observation.mjs';
-import {
-  buildGrokPermissionFlags,
-  extractGrokErrorMessage,
-  extractGrokLocationFiles,
-  extractGrokTerminalError,
-  extractGrokTouchedFiles,
-  formatGrokNative,
-  hasExplicitGrokError,
-  isGrokSuccessStopReason,
-  parseGrokJsonStdout,
-  resolveGrokModelAndEffort,
-  resolveGrokToolId,
-  resolveGrokUpdateStatus,
-} from './grok-protocol.mjs';
+import { BUILTIN_CONFIG, loadEffectiveConfig } from '../targets.mjs';
 
-export { normalizeGrokEffort, resolveGrokModelAndEffort } from './grok-protocol.mjs';
+const VALID_EFFORTS = new Set(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
+const FILE_MUTATION_TOOL_RE =
+  /^(?:write|write_file|edit|edit_file|search_replace|hashline_edit|strreplace|multiedit|notebookedit|editnotebook|patch|delete)$/i;
+const FILE_MUTATION_KINDS = new Set(['edit', 'delete', 'move']);
+const READONLY_DISALLOWED_TOOLS = 'search_replace,task';
+const READONLY_BASH_DENY_FLAGS = ['--deny', 'Bash(mkdir*)', '--deny', 'Bash(touch*)'];
+
+function normalizeGrokEffort(effort) {
+  if (effort == null || effort === '') return null;
+  const e = String(effort).trim().toLowerCase();
+  if (!e || e === 'inherit') return null;
+  if (VALID_EFFORTS.has(e)) return e;
+  throw new Error(
+    `invalid --effort "${effort}" for grok (expected none|minimal|low|medium|high|xhigh|max)`
+  );
+}
+
+function pickGrokBaseDefaults(defaults, kind) {
+  const sendModel = defaults.model || defaults.sendModel || 'inherit';
+  if (kind === 'ask') {
+    return {
+      defaultModel: defaults.askModel || sendModel,
+      defaultEffort: defaults.askEffort || 'low',
+    };
+  }
+  return {
+    defaultModel: sendModel,
+    defaultEffort: defaults.effort || defaults.sendEffort || 'high',
+  };
+}
+
+export function resolveGrokModelAndEffort({ kind = 'send', model, effort, config } = {}) {
+  const effective = config || loadEffectiveConfig().config;
+  const defaults = { ...BUILTIN_CONFIG.defaults.grok, ...(effective?.defaults?.grok || {}) };
+  const mappings = { ...BUILTIN_CONFIG.mappings.grok, ...(effective?.mappings?.grok || {}) };
+
+  const { defaultModel, defaultEffort } = pickGrokBaseDefaults(defaults, kind);
+  const rawModel = model || defaultModel;
+  const resolvedModel =
+    rawModel === 'inherit'
+      ? null
+      : Object.hasOwn(mappings, rawModel)
+        ? mappings[rawModel]
+        : rawModel;
+  const rawEffort = effort || defaultEffort;
+  return { model: resolvedModel, effort: normalizeGrokEffort(rawEffort) };
+}
+
+function buildGrokPermissionFlags({ readonly, permissions }) {
+  // Deliberate boundary: unrestricted --readonly uses dontAsk + explicit tool/bash denies
+  // (with cospan's gitPorcelain delta as outer net); --sandbox is scoped to --restricted
+  // because upstream Grok sandbox enforcement varies by OS (e.g. warning-only on Windows).
+  const restricted = permissions === 'restricted';
+  if (readonly) {
+    return [
+      '--permission-mode',
+      'dontAsk',
+      ...(restricted ? ['--sandbox', 'read-only'] : []),
+      '--disallowed-tools',
+      READONLY_DISALLOWED_TOOLS,
+      ...READONLY_BASH_DENY_FLAGS,
+    ];
+  }
+  return restricted
+    ? ['--permission-mode', 'acceptEdits', '--sandbox', 'workspace']
+    : ['--always-approve'];
+}
+
+function hasExplicitGrokError(obj) {
+  if (!obj || typeof obj !== 'object') return false;
+  if (typeof obj.error === 'string') return obj.error.trim().length > 0;
+  return Boolean(obj.error);
+}
+
+function extractGrokErrorMessage(obj, fallback = 'Grok Build execution failed.') {
+  if (!obj || typeof obj !== 'object') return fallback;
+  const rawCandidates = [
+    obj.error,
+    obj.error?.message,
+    obj.error?.detail,
+    obj.message,
+    ...(obj.type === 'error' ? [obj.data] : []),
+  ];
+  for (const raw of rawCandidates) {
+    const text = typeof raw === 'string' ? raw.trim() : '';
+    if (text) return text;
+  }
+  if (obj.error && typeof obj.error === 'object') {
+    try {
+      const serialized = JSON.stringify(obj.error);
+      if (serialized && serialized !== '{}') return serialized;
+    } catch {}
+  }
+  return fallback;
+}
+
+function extractGrokTerminalError(obj, { requireStopReason = false } = {}) {
+  if (!obj || typeof obj !== 'object') return null;
+  if (
+    obj.type === 'error' ||
+    obj.is_error === true ||
+    obj.isError === true ||
+    hasExplicitGrokError(obj)
+  ) {
+    return extractGrokErrorMessage(obj);
+  }
+  if (typeof obj.stopReason === 'string' && obj.stopReason !== 'end_turn') {
+    return extractGrokErrorMessage(
+      obj,
+      `Grok Build turn did not complete normally (stopReason=${obj.stopReason}).`
+    );
+  }
+  if (requireStopReason && obj.stopReason !== 'end_turn') {
+    const reason = obj.stopReason ?? 'missing';
+    return extractGrokErrorMessage(
+      obj,
+      `Grok Build turn ended without end_turn stopReason (${reason}).`
+    );
+  }
+  return null;
+}
+
+function parseGrokJsonStdout(stdout) {
+  const trimmed = (stdout || '').trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+  } catch {}
+  for (const line of trimmed.split(/\r?\n/).reverse()) {
+    try {
+      const obj = JSON.parse(line);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) return obj;
+    } catch {}
+  }
+  return null;
+}
+
+function formatGrokNative(endEvent, exitCode, streamError) {
+  return {
+    target: 'grok',
+    exit_code: exitCode,
+    ...(typeof endEvent?.stopReason === 'string'
+      ? { stop_reason: excerpt(endEvent.stopReason, 128).text }
+      : {}),
+    ...(streamError ? { stream_error: excerpt(streamError, 512).text } : {}),
+  };
+}
+
+function isGrokFileMutation(toolName, kind) {
+  return (
+    FILE_MUTATION_KINDS.has(String(kind || '').toLowerCase()) ||
+    FILE_MUTATION_TOOL_RE.test(toolName || '')
+  );
+}
+
+function extractGrokTouchedFiles(toolName, input, kind) {
+  if (!isGrokFileMutation(toolName, kind) || !input || typeof input !== 'object') return [];
+  const candidate = input.file_path || input.path || input.filePath || input.target_file;
+  return typeof candidate === 'string' && candidate ? [candidate] : [];
+}
+
+function extractGrokLocationFiles(toolName, event, kind) {
+  if (!isGrokFileMutation(toolName, kind) || !Array.isArray(event?.locations)) return [];
+  return event.locations.map((loc) => loc?.path).filter((p) => typeof p === 'string' && p);
+}
+
+function pickGrokToolOutput(event) {
+  if (event.rawOutput !== undefined) return event.rawOutput;
+  if (event.error !== undefined) return event.error;
+  if (event.output !== undefined) return event.output;
+  const content = event.content;
+  if (typeof content === 'string') return content.length > 0 ? content : undefined;
+  if (Array.isArray(content)) return content.length > 0 ? content : undefined;
+  return content && typeof content === 'object' ? content : undefined;
+}
+
+function resolveGrokUpdateStatus(event) {
+  const raw = String(event?.status || '').toLowerCase();
+  if (
+    raw === 'failed' ||
+    raw === 'error' ||
+    raw === 'cancelled' ||
+    raw === 'canceled' ||
+    event?.isError === true ||
+    event?.is_error === true ||
+    hasExplicitGrokError(event)
+  ) {
+    return 'error';
+  }
+  if (raw === 'completed' || raw === 'done') return 'done';
+  return 'running';
+}
 
 function projectGrokToolCall(event, ctx) {
-  const id = resolveGrokToolId(event, `grok_tool_${++ctx.toolSeq}`);
+  const id = event?.toolCallId || event?.id || `grok_tool_${++ctx.toolSeq}`;
   const name = event.toolName || event.name || event.tool || event.title || 'tool';
   const input = event.rawInput ?? event.input ?? event.arguments ?? event.args;
   const touchedFiles = [
@@ -38,29 +217,18 @@ function projectGrokToolCall(event, ctx) {
 }
 
 function projectGrokToolUpdate(event, ctx) {
-  const id = resolveGrokToolId(event, 'tool_result');
+  const id = event?.toolCallId || event?.id || 'tool_result';
   const name =
-    event.toolName || event.name || event.tool || event.title || ctx.toolNames.get(id) || 'tool';
+    event.toolName || event.name || event.tool || ctx.toolNames.get(id) || event.title || 'tool';
   const kind = event.kind || ctx.toolKinds.get(id);
   const touchedFiles = extractGrokLocationFiles(name, event, kind);
+  const output = pickGrokToolOutput(event);
   ctx.tracker.upsertActivity({
     key: id,
     tool: name,
     status: resolveGrokUpdateStatus(event),
-    output: event.rawOutput ?? event.error ?? event.output ?? event.content,
+    ...(output !== undefined ? { output } : {}),
     ...(touchedFiles.length ? { touchedFiles } : {}),
-  });
-}
-
-function projectGrokToolResult(event, ctx) {
-  const id = resolveGrokToolId(event, 'tool_result');
-  const name = event.toolName || event.name || event.tool || ctx.toolNames.get(id) || 'tool';
-  const isErr = Boolean(event.isError || event.is_error || hasExplicitGrokError(event));
-  ctx.tracker.upsertActivity({
-    key: id,
-    tool: name,
-    status: isErr ? 'error' : 'done',
-    output: event.error ?? event.output ?? event.result ?? event.content,
   });
 }
 
@@ -83,14 +251,11 @@ function applyGrokTextEvent(event, state) {
 function applyGrokEndEvent(event, state) {
   state.endEvent = event;
   state.usage = event.usage || state.usage;
-  const terminalError = extractGrokTerminalError(event, {
-    requireStopReason: event.type === 'end',
-  });
+  const terminalError = extractGrokTerminalError(event, { requireStopReason: true });
   state.streamError ||= terminalError;
   if (state.streamError) return;
   state.turnCompleted = true;
-  if (typeof event.text === 'string') state.finalResponse = event.text;
-  else if (typeof event.result === 'string') state.finalResponse = event.result;
+  if (typeof event.text === 'string' && event.text.length > 0) state.finalResponse = event.text;
   state.tracker.updateText({
     key: `${state.sessionId || 'grok'}:final`,
     text: state.finalResponse ?? state.accumulatedText,
@@ -102,14 +267,13 @@ function dispatchGrokStreamEvent(event, state) {
   const type = event?.type;
   if (type === 'text') applyGrokTextEvent(event, state);
   else if (type === 'usage') state.usage = event.usage || state.usage;
-  else if (type === 'tool_call' || type === 'tool_use') projectGrokToolCall(event, state);
+  else if (type === 'tool_call') projectGrokToolCall(event, state);
   else if (type === 'tool_call_update') projectGrokToolUpdate(event, state);
-  else if (type === 'tool_result') projectGrokToolResult(event, state);
-  else if (type === 'end' || type === 'result') {
+  else if (type === 'end') {
     applyGrokEndEvent(event, state);
     return true;
   } else if (type === 'error') {
-    state.streamError = extractGrokErrorMessage(event, 'Grok stream error.');
+    state.streamError ||= extractGrokErrorMessage(event, 'Grok stream error.');
     return true;
   }
   return false;
@@ -119,20 +283,23 @@ function finalizeGrokStream(state, exitCode) {
   const native = formatGrokNative(state.endEvent, exitCode, state.streamError);
   if (state.streamError) return { payload: null, streamFailure: state.streamError, native };
   const nonZero = exitCode !== null && exitCode !== undefined && exitCode !== 0;
+  const stderrDetail = state.stderr.trim();
   if (!state.turnCompleted) {
     if (!nonZero) return { payload: null, streamFailure: null, native };
-    const detail = state.stderr.trim();
-    const msg = detail
-      ? `Grok Build exited with code ${exitCode}: ${excerpt(detail, 512).text}`
+    const msg = stderrDetail
+      ? `Grok Build exited with code ${exitCode}: ${excerpt(stderrDetail, 512).text}`
       : `Grok Build exited with code ${exitCode} before completing the turn.`;
     return {
       payload: null,
       streamFailure: msg,
-      native: formatGrokNative(state.endEvent, exitCode, detail || `exit ${exitCode}`),
+      native: formatGrokNative(state.endEvent, exitCode, stderrDetail || `exit ${exitCode}`),
     };
   }
   if (nonZero) {
-    const msg = `Grok Build exited with code ${exitCode} after end event.`;
+    const msg = stderrDetail
+      ? `Grok Build exited with code ${exitCode} after end event: ` +
+        `${excerpt(stderrDetail, 512).text}`
+      : `Grok Build exited with code ${exitCode} after end event.`;
     return {
       payload: null,
       streamFailure: msg,
@@ -164,11 +331,7 @@ function validateGrokForegroundParsed(parsed, { stderr, exitCode }) {
     );
     throw Object.assign(new Error(msg), { native: formatGrokNative(parsed, exitCode, msg) });
   }
-  if (
-    typeof parsed.text !== 'string' &&
-    typeof parsed.result !== 'string' &&
-    !isGrokSuccessStopReason(parsed.stopReason)
-  ) {
+  if (typeof parsed.text !== 'string' && parsed.stopReason !== 'end_turn') {
     throw Object.assign(new Error('grok ask returned unexpected JSON payload without text.'), {
       native: formatGrokNative(parsed, exitCode, 'unexpected payload'),
     });
@@ -226,7 +389,7 @@ export const grokDriver = {
 
   parseForegroundOutput({ stdout, stderr, exitCode }) {
     const parsed = parseGrokJsonStdout(stdout);
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed) {
       const detail = (stderr || stdout || '').trim();
       throw Object.assign(
         new Error(`grok ask did not return parseable JSON (exit ${exitCode}): ${detail}`),
@@ -234,14 +397,8 @@ export const grokDriver = {
       );
     }
     validateGrokForegroundParsed(parsed, { stderr, exitCode });
-    const text =
-      typeof parsed.text === 'string'
-        ? parsed.text
-        : typeof parsed.result === 'string'
-          ? parsed.result
-          : '';
     return {
-      response: text,
+      response: typeof parsed.text === 'string' ? parsed.text : '',
       conversationId: parsed.sessionId || parsed.session_id || null,
       usage: parsed.usage || null,
       native: formatGrokNative(parsed, exitCode, null),
@@ -266,7 +423,7 @@ export const grokDriver = {
     };
 
     const captureSession = (ev) => {
-      const candidate = ev?.sessionId || ev?.session_id || ev?.session?.id;
+      const candidate = ev?.sessionId || ev?.session_id;
       if (
         typeof candidate === 'string' &&
         candidate &&
