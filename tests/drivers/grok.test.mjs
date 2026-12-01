@@ -128,7 +128,8 @@ test('grok 4-quadrant flags keep trailing -p, read-only filtering, and sandboxes
   assert.equal(flag(roUnres, '--permission-mode'), 'dontAsk');
   assert.ok(!roUnres.args.includes('--always-approve') && !roUnres.args.includes('--sandbox'));
   assert.equal(flag(roUnres, '--disallowed-tools'), 'search_replace,task');
-  assert.ok(roUnres.args.includes('Bash(mkdir*)') && roUnres.args.includes('Bash(touch*)'));
+  const denyValues = roUnres.args.flatMap((arg, i, arr) => (arg === '--deny' ? [arr[i + 1]] : []));
+  assert.deepEqual(denyValues, ['Bash(mkdir*)', 'Bash(touch*)']);
 
   const rwRes = grokDriver.buildInvocation({
     kind: 'send',
@@ -171,7 +172,8 @@ test('grok foreground and stream protocol enforce end_turn and correlate tool ca
     ],
     [{ type: 'thought', data: 'Checking workspace...' }, '401 Unauthorized', 1, /401 Unauthorized/],
     [{ text: 'partial' }, 'boom', 1, /boom/],
-    [{}, '', 0, /unexpected JSON payload/],
+    [{ text: 'truncated without stopReason' }, '', 0, /without end_turn stopReason/],
+    [{}, '', 0, /without end_turn stopReason/],
   ];
   for (const [obj, stderr, exitCode, re] of askFailCases) {
     assert.throws(

@@ -132,7 +132,7 @@ Once enabled, the Cordis bundle (`dsh/index.mjs` + `dsh/client.js`) registers `/
 
 ## 2e. Grok Build (`grok`) — Install / Upgrade
 
-**Install** (pass a local checkout path instead of `keli-wen/cospan` if the user supplied one):
+**Install** (from GitHub marketplace, or directly from a local checkout via `grok plugin install /path/to/cospan --trust`):
 
 ```bash
 grok plugin marketplace add keli-wen/cospan

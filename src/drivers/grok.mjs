@@ -318,7 +318,7 @@ function finalizeGrokStream(state, exitCode) {
 }
 
 function validateGrokForegroundParsed(parsed, { stderr, exitCode }) {
-  const terminalError = extractGrokTerminalError(parsed);
+  const terminalError = extractGrokTerminalError(parsed, { requireStopReason: exitCode === 0 });
   if (terminalError) {
     throw Object.assign(new Error(terminalError), {
       native: formatGrokNative(parsed, exitCode, terminalError),
@@ -330,11 +330,6 @@ function validateGrokForegroundParsed(parsed, { stderr, exitCode }) {
       (stderr || '').trim() || `grok ask exited with code ${exitCode}`
     );
     throw Object.assign(new Error(msg), { native: formatGrokNative(parsed, exitCode, msg) });
-  }
-  if (typeof parsed.text !== 'string' && parsed.stopReason !== 'end_turn') {
-    throw Object.assign(new Error('grok ask returned unexpected JSON payload without text.'), {
-      native: formatGrokNative(parsed, exitCode, 'unexpected payload'),
-    });
   }
 }
 

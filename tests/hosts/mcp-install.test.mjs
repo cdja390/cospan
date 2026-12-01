@@ -480,7 +480,7 @@ test('stdio MCP server handles initialize, tools/list, cospan_send, and cospan_w
   }
 });
 
-test('Grok Build plugin manifests expose local catalog source and cospan stdio MCP', () => {
+test('Grok Build plugin manifests expose valid catalog source and cospan stdio MCP', () => {
   const pkgRoot = path.resolve(path.dirname(MCP_SERVER), '..', '..');
   const plugin = JSON.parse(
     fs.readFileSync(path.join(pkgRoot, '.grok-plugin', 'plugin.json'), 'utf8')
@@ -492,8 +492,14 @@ test('Grok Build plugin manifests expose local catalog source and cospan stdio M
   assert.equal(plugin.mcpServers?.cospan?.command, 'node');
   assert.deepEqual(plugin.mcpServers?.cospan?.args, ['${GROK_PLUGIN_ROOT}/src/mcp/cospan-mcp.mjs']);
   assert.equal(market.name, 'cospan');
-  assert.equal(market.plugins?.[0]?.name, 'cospan');
-  assert.equal(market.plugins?.[0]?.source, './');
+  const entry = market.plugins?.[0];
+  assert.equal(entry?.name, 'cospan');
+  // Grok's MarketplaceRelativePath::parse strips leading `./` and rejects an empty relative path.
+  assert.notEqual(typeof entry?.source, 'string');
+  assert.deepEqual(entry?.source, {
+    source: 'url',
+    url: 'https://github.com/keli-wen/cospan.git',
+  });
   assert.ok(fs.existsSync(path.join(pkgRoot, 'skills', 'grok', 'SKILL.md')));
   assert.ok(fs.existsSync(path.join(pkgRoot, 'skills', 'grok', 'references', 'live-search.md')));
 });
