@@ -36,6 +36,7 @@ These rules are enforced by ESLint ([`eslint.config.mjs`](eslint.config.mjs)) an
 3. **Contract Stability:** Preserve existing CLI flags, job exit codes (`0` done / `2` running / `3` error / `4` canceled / `5` attention), `<= 8 KiB` bounded `observe` JSON, out-of-tree `~/.cospan/trajectories/` state storage, public exports (`durationToMs`, `repoRoot`, `workspaceStateDir`, `parseCliArgs`, `JOB_EXIT_CODES`, `main`), and stdio MCP behavior.
 4. **Cross-Platform Process Safety:** Every `spawn` / `spawnSync` call in `src/**/*.mjs` must pass `windowsHide: true` (asserted in [`tests/windows/process.test.mjs`](tests/windows/process.test.mjs)). Route external binary launches through `buildSpawnCommand()` in `src/targets.mjs` so `.cmd` / `.bat` shims unwrap safely on Windows, and keep parsers CRLF-safe.
 5. **Verbatim Model Shortcut Contract:** Host skill templates (`agy`, `codex`, `claude`, `dsh`, `grok`) must list shortcuts verbatim and never hardcode ephemeral full model version strings that go stale—let `src/config.mjs` and driver resolvers map shortcuts deterministically at runtime.
+6. **Delta-Only Skill References:** Progressive-disclosure files under `skills/<target>/references/*.md` (and their template renderers) should document only target-specific capabilities, flags, and boundaries not already covered by `SKILL.md`. Keep them host-agnostic by default; split by host (`agy` / `mcp` / `win32`) only when dispatch mechanics genuinely diverge from `SKILL.md` (e.g., `$imagegen` writable output paths in `draw.md`).
 
 ---
 

@@ -10,7 +10,6 @@ import {
   savePinnedTargets,
 } from './targets.mjs';
 import { renderCodexDrawReference } from './codex-draw-reference.mjs';
-import { renderGrokSearchReference } from './grok-search-reference.mjs';
 import {
   COSPAN_BIN_PATH,
   MOUNTABLE_TARGET_IDS,
@@ -20,6 +19,7 @@ import {
   renderAgySidecarManifest,
   renderCodexHostJobsSkill,
   renderCodexHostTargetSkill,
+  renderGrokSearchReference,
 } from './installer-templates.mjs';
 import { syncDshClient } from './ui/sync-dsh-client.mjs';
 import { PACKAGE_VERSION } from './update-check.mjs';
@@ -40,7 +40,7 @@ function writeTargetReferences(skillDir, targetId, hostMode, cospanBin, platform
   } else if (targetId === 'grok') {
     writeCleanDirFile(
       path.join(skillDir, 'references', 'live-search.md'),
-      renderGrokSearchReference({ hostMode, cospanBin, platform })
+      renderGrokSearchReference()
     );
   }
 }

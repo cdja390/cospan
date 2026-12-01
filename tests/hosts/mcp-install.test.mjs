@@ -82,19 +82,21 @@ function assertRenderedCodexSkills(codexPkgRoot) {
     /Explicit opt-in only/,
   ]);
   const liveSearchRe = [
-    /MCP Hosts: Codex \/ Claude Code \/ DeepSeek Harness/,
+    /SKILL\.md/,
     /web_search/,
     /x_keyword_search/,
-    /cospan_send/,
-    /cospan_continue/,
+    /--readonly/,
+    /readonly: true/,
+    /grok login/,
   ];
+  const liveSearchForbid = /grok-4\.|image_gen|image_to_video|cospan_send|send --to grok/;
   assertReferenceExclusive(
     skillsRoot,
     '',
     'live-search.md',
     'grok',
     liveSearchRe,
-    /grok-4\.|image_gen|image_to_video/
+    liveSearchForbid
   );
 }
 
@@ -114,34 +116,27 @@ function assertAgyReferences(agyPluginDir, platform = process.platform) {
     /--effort low/,
     /Explicit opt-in only/,
   ]);
-  const liveSearchRe = [/web_search/, /x_keyword_search/, /--readonly/, /continue --id/];
+  const liveSearchRe = [/SKILL\.md/, /web_search/, /x_keyword_search/, /--readonly/, /grok login/];
+  const liveSearchForbid = /grok-4\.|image_gen|image_to_video|cospan_send|send --to grok/;
   assertReferenceExclusive(
     skillsRoot,
     'cospan-',
     'live-search.md',
     'grok',
     liveSearchRe,
-    /grok-4\.|image_gen|image_to_video/
+    liveSearchForbid
   );
   const agyDraw = fs.readFileSync(path.join(skillsRoot, 'cospan-codex/references/draw.md'), 'utf8');
-  const agyLive = fs.readFileSync(
-    path.join(skillsRoot, 'cospan-grok/references/live-search.md'),
-    'utf8'
-  );
   if (platform === 'win32') {
     assert.match(agyCodexSkill, /send --to codex --wait/);
     assert.match(agyCodexSkill, /continue --id <job-id> --wait/);
     assert.match(agyCodexSkill, /Never split `send` and `wait`/);
     assert.match(agyDraw, /send --to codex --wait --effort low/);
-    assert.match(agyLive, /send --to grok --wait --readonly/);
-    assert.match(agyLive, /continue --id <job-id> --wait/);
   } else {
     assert.match(agyCodexSkill, /Batch vs\. separate `wait`/);
     assert.match(agyCodexSkill, /Single-command option \(`--wait`\)/);
     assert.doesNotMatch(agyCodexSkill, /send --to codex --wait/);
     assert.doesNotMatch(agyDraw, /send --to codex --wait/);
-    assert.match(agyLive, /wait <job-id> --timeout 10m/);
-    assert.doesNotMatch(agyLive, /send --to grok --wait/);
   }
 }
 const MCP_CWD_SCHEMA_RE = /^(?:\.\/|\$\{PLUGIN_ROOT\}(?:\/|$)|\$\{PLUGIN_DATA\}(?:\/|$))/;
