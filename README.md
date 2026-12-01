@@ -148,13 +148,13 @@ Claude Code and Codex cache plugins by version and require a restart after upgra
 
 ## Harnesses
 
-| Harness                      | Ecosystem                   | Built-in model shortcuts                                         |
-| ---------------------------- | --------------------------- | ---------------------------------------------------------------- |
-| **Antigravity** (`agy`)      | Google · Gemini & Claude    | `flash`, `neon`, `carbon`, `argon`, `hydrogen`, `opus`, `sonnet` |
-| **Codex** (`codex`)          | OpenAI · GPT                | `sol`, `terra`, `astra`, `luna`                                  |
-| **Claude Code** (`claude`)   | Anthropic · Claude          | `sonnet`, `opus`, `haiku`, `fable`                               |
-| **DeepSeek Harness** (`dsh`) | DeepSeek & custom providers | `v4.1-flash` / `flash`, `v4-pro` / `pro`, `<provider>/<model>`   |
-| **Grok Build** (`grok`)      | xAI · Grok                  | `build`, `fast`                                                  |
+| Harness                      | Ecosystem                   | Built-in model shortcuts                                       |
+| ---------------------------- | --------------------------- | -------------------------------------------------------------- |
+| **Antigravity** (`agy`)      | Google · Gemini & Claude    | `neon`, `carbon`, `hydrogen`, `opus`, `sonnet`                 |
+| **Codex** (`codex`)          | OpenAI · GPT                | `sol`, `terra`, `astra`, `luna`                                |
+| **Claude Code** (`claude`)   | Anthropic · Claude          | `sonnet`, `opus`, `haiku`, `fable`                             |
+| **DeepSeek Harness** (`dsh`) | DeepSeek & custom providers | `v4.1-flash` / `flash`, `v4-pro` / `pro`, `<provider>/<model>` |
+| **Grok Build** (`grok`)      | xAI · Grok                  | `build`, `fast`                                                |
 
 _More harnesses are on the way—Cospan's driver layer is designed to plug in additional coding agent CLIs cleanly._
 
