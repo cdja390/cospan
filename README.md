@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://antigravity.google/product/antigravity-cli"><img src="assets/badges/antigravity-plugin.svg" height="20" alt="Antigravity: plugin"></a> <a href="https://developers.openai.com/codex/"><img src="assets/badges/codex-plugin.svg" height="20" alt="Codex: plugin"></a><br>
   <a href="https://claude.com/claude-code"><img src="assets/badges/claude-code-plugin.svg" height="20" alt="Claude Code: plugin"></a> <a href="#install"><img src="assets/badges/dsh-plugin.svg" height="20" alt="DeepSeek Harness: plugin"></a><br>
-  <a href="LICENSE"><img src="assets/badges/license-mit.svg" height="20" alt="license: MIT"></a>
+  <a href="#install"><img src="assets/badges/grok-plugin.svg" height="20" alt="Grok Build: plugin"></a> <a href="LICENSE"><img src="assets/badges/license-mit.svg" height="20" alt="license: MIT"></a>
 </p>
 
 **Unified orchestration across coding agents.**
@@ -124,7 +124,14 @@ dsh plugin --profile desktop add github:keli-wen/cospan
 
 _(Or in the DeepSeek Harness desktop app: **Plugins** → install from `github:keli-wen/cospan`.)_
 
-Restart Claude Code or Codex afterwards so the plugin loads (`/cospan-…` in Antigravity and DeepSeek Harness, `/cospan:…` in Claude Code, `$cospan:…` in Codex—or describe what you want in plain language).
+**Grok Build (`grok`)**
+
+```bash
+grok plugin marketplace add keli-wen/cospan
+grok plugin install cospan@cospan --trust
+```
+
+Restart Claude Code, Codex, or Grok Build afterwards so the plugin loads (`/cospan-…` in Antigravity and DeepSeek Harness, `/cospan:…` in Claude Code, `$cospan:…` in Codex—or describe what you want in plain language).
 
 <details>
 <summary>Upgrading & diagnostics</summary>
@@ -133,6 +140,7 @@ Restart Claude Code or Codex afterwards so the plugin loads (`/cospan-…` in An
 - **Claude Code (`claude`)**: `claude plugin marketplace update cospan && claude plugin update cospan@cospan`
 - **OpenAI Codex (`codex`)**: `codex plugin marketplace upgrade && codex plugin add cospan@cospan`
 - **DeepSeek Harness (`dsh`)**: `dsh plugin --profile desktop add 'github:keli-wen/cospan#<tag-or-commit>'`
+- **Grok Build (`grok`)**: `grok plugin update cospan`
 
 Claude Code and Codex cache plugins by version and require a restart after upgrading. Run `node <cospan-repo>/bin/cospan.mjs doctor --check` (zero tokens) at any time to verify installed CLI binaries and flag contracts; see [docs/INSTALL_FOR_AGENTS.md](docs/INSTALL_FOR_AGENTS.md) for cache-refresh and Windows notes.
 

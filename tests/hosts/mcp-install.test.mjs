@@ -465,3 +465,21 @@ test('stdio MCP server handles initialize, tools/list, cospan_send, and cospan_w
     fs.rmSync(`${repo}-cfg`, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
+
+test('Grok Build plugin manifests expose local catalog source and cospan stdio MCP', () => {
+  const pkgRoot = path.resolve(path.dirname(MCP_SERVER), '..', '..');
+  const plugin = JSON.parse(
+    fs.readFileSync(path.join(pkgRoot, '.grok-plugin', 'plugin.json'), 'utf8')
+  );
+  const market = JSON.parse(
+    fs.readFileSync(path.join(pkgRoot, '.grok-plugin', 'marketplace.json'), 'utf8')
+  );
+  assert.equal(plugin.name, 'cospan');
+  assert.equal(plugin.mcpServers?.cospan?.command, 'node');
+  assert.deepEqual(plugin.mcpServers?.cospan?.args, ['${GROK_PLUGIN_ROOT}/src/mcp/cospan-mcp.mjs']);
+  assert.equal(market.name, 'cospan');
+  assert.equal(market.plugins?.[0]?.name, 'cospan');
+  assert.equal(market.plugins?.[0]?.source, './');
+  assert.ok(fs.existsSync(path.join(pkgRoot, 'skills', 'grok', 'SKILL.md')));
+  assert.ok(fs.existsSync(path.join(pkgRoot, 'skills', 'grok', 'references', 'live-search.md')));
+});

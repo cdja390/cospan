@@ -19,6 +19,7 @@ Follow the section matching the host harness you are currently running inside (o
 - **Claude Code (`claude`)** — you use `/cospan:*` skills, `CLAUDE.md`, and `claude plugin` → **Section 2b**
 - **OpenAI Codex (`codex`)** — you use `$cospan:*` skills, `AGENTS.md`, and `codex plugin` → **Section 2c**
 - **DeepSeek Harness (`dsh`)** — you run inside DeepSeek Harness (Desktop or Web), have `plugin_manager` or `dsh plugin`, and invoke `/cospan-*` skills → **Section 2d**
+- **Grok Build (`grok`)** — you run inside xAI Grok Build CLI and manage plugins via `grok plugin` → **Section 2e**
 
 ## 2a. Antigravity (`agy`) — Install / Upgrade
 
@@ -128,6 +129,23 @@ dsh plugin --profile desktop add 'github:keli-wen/cospan#<tag-or-commit>'
 ```
 
 Once enabled, the Cordis bundle (`dsh/index.mjs` + `dsh/client.js`) registers `/cospan-*` skills, native `cospan_*` tools, `/cospan-ctl`, and the right-sidebar task panel.
+
+## 2e. Grok Build (`grok`) — Install / Upgrade
+
+**Install** (pass a local checkout path instead of `keli-wen/cospan` if the user supplied one):
+
+```bash
+grok plugin marketplace add keli-wen/cospan
+grok plugin install cospan@cospan --trust
+```
+
+**Upgrade** an existing install:
+
+```bash
+grok plugin update cospan
+```
+
+Restart Grok Build afterwards so the bundled `skills/` and `cospan` MCP server load cleanly into the active session.
 
 ## 3. Verification & Optional Smoke Test
 

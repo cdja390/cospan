@@ -91,9 +91,9 @@ Use the matching template in [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/
 Follow this deterministic checklist when cutting a `vX.Y.Z` release (see [`docs/releases/README.md`](docs/releases/README.md) for header-image and upgrade-block conventions):
 
 1. **Sync & branch:** Fast-forward `master` to `origin/master` and create `chore/release-vX.Y.Z`.
-2. **Bump version across all 8 locations** (enforced by `tests/hosts/update-check.test.mjs`):
+2. **Bump version across all 9 locations** (enforced by `tests/hosts/update-check.test.mjs`):
    - `package.json` and `package-lock.json` (both top-level `"version"` and `packages[""].version`)
-   - `.antigravity-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and `dsh/package.json`
+   - `.antigravity-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.grok-plugin/plugin.json`, and `dsh/package.json`
    - Runtime version fallback literals in `src/mcp/cospan-mcp.mjs` and `src/update-check.mjs`
 3. **Header illustration & release notes:**
    - Generate `releases/assets/cospan-X.Y.Z-overview.png` (`3:2` Pixel Blueprint, layout matched to release scope) via `cospan-codex` (`--effort low`), visually inspect the saved PNG for text and layout accuracy, and record the prompt metadata in `releases/assets/prompt.json`.
